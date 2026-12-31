@@ -577,7 +577,19 @@ function doPrint() {
     html = '<!doctype html>' + c.outerHTML;
   } catch (err) { toast(t('printFail')); return; }
   if (window.HviewNative && window.HviewNative.printHtml) window.HviewNative.printHtml(html);
+  else if (window.parent !== window) window.parent.postMessage({ hv: 'printHtml', html: html }, '*');
   else toast(t('printFail'));
+}
+
+/* উপরের স্তরে: iframe থেকে আসা native কাজ */
+function handleForwarded(m) {
+  if (m.hv === 'download') return saveDownload(m);
+  if (m.hv === 'downloadFail') { toast(t('downloadFailed')); return; }
+  if (m.hv === 'jserr') { toast('পাতার ত্রুটি: ' + String(m.m || '').slice(0, 180)); return; }
+  if (m.hv === 'printHtml') {
+    if (window.HviewNative && window.HviewNative.printHtml) window.HviewNative.printHtml(m.html);
+    else toast(t('printFail'));
+  }
 }
 
 /* অ্যাপের ভেতরের হ্যাঁ/না প্রশ্ন (browser-এর confirm-এর বদলে) */
@@ -599,8 +611,17 @@ function ask(msg, yesLabel, noLabel) {
 }
 
 window.addEventListener('message', async (e) => {
-  if (!current || e.source !== $('frame').contentWindow) return;
   const m = e.data || {};
+  const NATIVE_TYPES = ['download', 'downloadFail', 'jserr'];
+  /* আপডেট iframe থেকে আসা বার্তা (উপরের স্তরে native সেবা আছে) */
+  if ($('upd') && e.source === $('upd').contentWindow && (NATIVE_TYPES.includes(m.hv) || m.hv === 'printHtml')) {
+    handleForwarded(m); return;
+  }
+  /* এই স্তর native নয় (iframe): download/error উপরে পাঠিয়ে দেওয়া */
+  if (!window.Capacitor && window.parent !== window && NATIVE_TYPES.includes(m.hv) && e.source === $('frame').contentWindow) {
+    window.parent.postMessage(m, '*'); return;
+  }
+  if (!current || e.source !== $('frame').contentWindow) return;
   if (m.hv === 'download') { await saveDownload(m); return; }
   if (m.hv === 'downloadFail') { toast(t('downloadFailed')); return; }
   if (m.hv === 'print') { doPrint(); return; }
