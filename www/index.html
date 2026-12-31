@@ -71,7 +71,7 @@
     <button class="primary" id="btnOpen" data-i18n="open"></button>
     <div id="list" style="display:flex;flex-direction:column;gap:10px"></div>
     <div id="emptyMsg" class="empty hidden" data-i18n="empty"></div>
-    <div class="section dev" id="devHome"></div>
+    <div class="section dev" id="devHome" style="margin-top:auto"></div>
   </main>
 </section>
 
@@ -220,7 +220,10 @@ const STR = {
   updateDone:  ['Updated. Restarting the app…', 'আপডেট হয়েছে। অ্যাপ নতুন করে চালু হচ্ছে…'],
   updateFailed:['Update failed', 'আপডেট করা যায়নি'],
   back:        ['Back', 'পেছনে'],
-  downloadDone:['File saved. Choose an app to open it.', 'ফাইল সেভ হয়েছে। খুলতে অ্যাপ বেছে নিন।'],
+  downloadDone:['Saved in Documents/Hview', 'Documents/Hview ফোল্ডারে সেভ হয়েছে'],
+  downloadAsk: ['Share it now?', 'এখনই শেয়ার করবেন?'],
+  shareNow:    ['Share', 'শেয়ার'],
+  justSave:    ['Just save', 'শুধু সেভ'],
   downloadFailed:['Could not save the file', 'ফাইল সেভ করা যায়নি'],
   askUpdate:   ['Ask before updating', 'আপডেটের আগে অনুমতি চাই'],
   askYes:      ['Update now', 'এখন আপডেট'],
@@ -520,6 +523,8 @@ const SHIM = `<script>(function(){
     }).catch(function(){ parent.postMessage({hv:'downloadFail'}, '*'); });
   }, true);
   window.print = function(){ parent.postMessage({hv:'print'}, '*'); };
+  window.addEventListener('error', function(e){ parent.postMessage({hv:'jserr', m: (e && e.message) || 'error'}, '*'); });
+  window.addEventListener('unhandledrejection', function(e){ var r = e && e.reason; parent.postMessage({hv:'jserr', m: String((r && r.message) || r)}, '*'); });
 })();<\/script>`;
 
 function buildSrcdoc(html, data, id) {
@@ -576,14 +581,14 @@ function doPrint() {
 }
 
 /* অ্যাপের ভেতরের হ্যাঁ/না প্রশ্ন (browser-এর confirm-এর বদলে) */
-function ask(msg) {
+function ask(msg, yesLabel, noLabel) {
   return new Promise(resolve => {
     const wrap = document.createElement('div');
     wrap.className = 'askbox';
     wrap.innerHTML = '<div class="askcard"><p></p><div class="askbtns"><button class="btn" data-v="0"></button><button class="btn primary2" data-v="1"></button></div></div>';
     wrap.querySelector('p').textContent = msg;
-    wrap.querySelector('[data-v="0"]').textContent = t('askLater');
-    wrap.querySelector('[data-v="1"]').textContent = t('askYes');
+    wrap.querySelector('[data-v="0"]').textContent = noLabel || t('askLater');
+    wrap.querySelector('[data-v="1"]').textContent = yesLabel || t('askYes');
     wrap.addEventListener('click', e => {
       const v = e.target && e.target.getAttribute ? e.target.getAttribute('data-v') : null;
       if (v === null) return;
@@ -599,6 +604,7 @@ window.addEventListener('message', async (e) => {
   if (m.hv === 'download') { await saveDownload(m); return; }
   if (m.hv === 'downloadFail') { toast(t('downloadFailed')); return; }
   if (m.hv === 'print') { doPrint(); return; }
+  if (m.hv === 'jserr') { toast('পাতার ত্রুটি: ' + String(m.m || '').slice(0, 180)); return; }
   if (m.hv === 'set') currentStore[m.k] = m.v;
   else if (m.hv === 'del') delete currentStore[m.k];
   else if (m.hv === 'clear') currentStore = {};
@@ -615,8 +621,9 @@ async function saveDownload(m) {
       const res = await C.Plugins.Filesystem.writeFile({
         path: 'Hview/' + name, data: m.data, directory: 'DOCUMENTS', recursive: true
       });
-      if (C.Plugins.Share) await C.Plugins.Share.share({ title: name, files: [res.uri] });
       toast(t('downloadDone'));
+      const share = await ask(t('downloadAsk'), t('shareNow'), t('justSave'));
+      if (share && C.Plugins.Share) await C.Plugins.Share.share({ title: name, files: [res.uri] });
       return;
     }
   } catch (err) { toast(t('downloadFailed')); return; }
