@@ -1,0 +1,64 @@
+name: Build Hview APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'www/**'
+      - 'resources/**'
+      - 'capacitor.config.json'
+      - 'package.json'
+      - '.github/workflows/build-apk.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install packages
+        run: npm install
+
+      - name: Create Android project
+        run: npx cap add android
+
+      - name: Set app icon from resources/icon.png
+        continue-on-error: true
+        run: |
+          npm install -D @capacitor/assets@3
+          npx capacitor-assets generate --android --iconBackgroundColor '#0b3d91'
+
+      - name: Sync web files into Android
+        run: npx cap sync android
+
+      - name: Add stable signing config
+        env:
+          KS_B64: ${{ secrets.KS_B64 }}
+        run: |
+          echo "$KS_B64" | base64 -d > android/app/hview.keystore
+          cat signing-config.gradle >> android/app/build.gradle
+
+      - name: Build signed release APK
+        working-directory: android
+        env:
+          KS_PASS: ${{ secrets.KS_PASS }}
+          KS_ALIAS: ${{ secrets.KS_ALIAS }}
+          KS_KEY_PASS: ${{ secrets.KS_KEY_PASS }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hview-release-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
