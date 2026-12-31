@@ -1,0 +1,30 @@
+name: Publish web update
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'www/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build update files
+        run: |
+          mkdir -p update
+          cp www/index.html update/index.html
+          SHA=$(sha256sum update/index.html | cut -d' ' -f1)
+          printf '{"sha256":"%s","version":"%s"}\n' "$SHA" "${{ github.sha }}" > update/manifest.json
+          cat update/manifest.json
+
+      - uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "Publish web update"
+          file_pattern: update/*
