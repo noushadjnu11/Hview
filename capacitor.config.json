@@ -1,6 +1,0 @@
-{
-  "appId": "com.kb.hview",
-  "appName": "Hview",
-  "webDir": "www",
-  "server": { "androidScheme": "https" }
-}
