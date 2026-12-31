@@ -47,6 +47,11 @@
   #menu button:active { background:#e3ecfb; }
   #menu .danger { color:#b3261e; }
   #shade { position:fixed; inset:0; background:rgba(5,20,50,.25); z-index:15; }
+  .askbox { position:fixed; inset:0; background:rgba(5,20,50,.45); display:flex; align-items:center; justify-content:center; padding:16px; z-index:40; }
+  .askcard { background:#fff; border-radius:16px; padding:18px; width:100%; max-width:360px; font-family:'Hind Siliguri',sans-serif; font-size:15px; line-height:1.6; }
+  .askbtns { display:flex; gap:10px; margin-top:14px; }
+  .askbtns .btn { flex:1; text-align:center; }
+  .askbtns .primary2 { background:var(--blue); color:#fff; }
   .toast { position:fixed; left:16px; right:16px; bottom:calc(env(safe-area-inset-bottom,0px) + 16px); background:#0b1f3f; color:#fff; border-radius:12px; padding:12px 14px; font-size:14px; z-index:30; font-family:'Hind Siliguri',sans-serif; }
 </style>
 </head>
@@ -80,7 +85,7 @@
     </div>
     <button class="iconbtn" id="btnMenu" title="Menu">⋮</button>
   </header>
-  <iframe id="frame" sandbox="allow-scripts allow-forms allow-downloads allow-same-origin" title="Page"></iframe>
+  <iframe id="frame" sandbox="allow-scripts allow-forms allow-downloads allow-same-origin allow-modals allow-popups" allow="camera; microphone" title="Page"></iframe>
 </section>
 
 <!-- সেটিংস -->
@@ -111,6 +116,9 @@
       <h3 data-i18n="sUpdate"></h3>
       <div class="setrow"><span data-i18n="autoUpdate"></span>
         <input type="checkbox" id="setAuto">
+      </div>
+      <div class="setrow"><span data-i18n="askUpdate"></span>
+        <input type="checkbox" id="setAsk">
       </div>
       <button class="btn" id="btnCheckUpdate" data-i18n="checkUpdate"></button>
       <button class="btn danger" id="btnFactory" data-i18n="factory"></button>
@@ -154,7 +162,7 @@
   <button id="mRemove" class="danger"></button>
 </div>
 
-<input type="file" id="pickHtml" accept=".html,.htm,text/html" class="hidden">
+<input type="file" id="pickHtml" multiple class="hidden">
 <input type="file" id="pickBackup" accept=".json,application/json" class="hidden">
 
 <script>
@@ -214,6 +222,11 @@ const STR = {
   back:        ['Back', 'পেছনে'],
   downloadDone:['File saved. Choose an app to open it.', 'ফাইল সেভ হয়েছে। খুলতে অ্যাপ বেছে নিন।'],
   downloadFailed:['Could not save the file', 'ফাইল সেভ করা যায়নি'],
+  askUpdate:   ['Ask before updating', 'আপডেটের আগে অনুমতি চাই'],
+  askYes:      ['Update now', 'এখন আপডেট'],
+  askLater:    ['Later', 'পরে'],
+  printFail:   ['Printing is not available here', 'এখানে প্রিন্ট করা যাচ্ছে না'],
+  updateRolledBack:['New update did not start. Went back to the built-in version.', 'নতুন আপডেট চালু হয়নি। মূল সংস্করণে ফেরা হয়েছে।'],
   printSoon:   ['Printing is not available yet in this version', 'এই সংস্করণে প্রিন্ট এখনো চালু হয়নি'],
   menu:        ['Menu', 'মেনু'],
   guideBody:   ['GUIDE_EN', 'GUIDE_BN']
@@ -223,7 +236,8 @@ function t(k) { const v = STR[k]; if (!v) return k; return lang === 'bn' ? v[1] 
 
 const GUIDE_EN = `
 <h4>1. Open a page</h4>
-<p>Tap <b>+ Open file</b> and pick any .html file from your phone. It is added to your list.</p>
+<p>Tap <b>+ Open file</b> and pick the .html file from your phone. It is added to your list.</p>
+<p>If the page uses other files (CSS, JavaScript, images), select all of them together in the same picker, with the main <b>index.html</b> included. They are saved with the page.</p>
 <h4>2. Favourites</h4>
 <p>Tap the ☆ beside a page to mark it as a favourite. Favourites always stay at the top. You can also use the ⋮ menu inside a page.</p>
 <h4>3. Your data is saved</h4>
@@ -247,7 +261,8 @@ const GUIDE_EN = `
 
 const GUIDE_BN = `
 <h4>১. পাতা খোলা</h4>
-<p><b>+ ফাইল খুলুন</b> চাপুন, ফোন থেকে যেকোনো .html ফাইল বেছে নিন। সেটি তালিকায় যুক্ত হবে।</p>
+<p><b>+ ফাইল খুলুন</b> চাপুন, ফোন থেকে .html ফাইল বেছে নিন। সেটি তালিকায় যুক্ত হবে।</p>
+<p>পাতার সাথে অন্য ফাইল (CSS, JavaScript, ছবি) থাকলে সব ফাইল একসাথে বেছে নিন, মূল <b>index.html</b> সহ। সেগুলোও পাতার সাথে সেভ হবে।</p>
 <h4>২. পছন্দ (Favourite)</h4>
 <p>পাতার পাশের ☆ চাপলে সেটি পছন্দের হবে। পছন্দের পাতা সবসময় উপরে থাকে। পাতা খোলা অবস্থায় ⋮ মেনু থেকেও পছন্দে যোগ করা যায়।</p>
 <h4>৩. ডেটা সংরক্ষণ</h4>
@@ -305,7 +320,7 @@ function applyLang() {
 
 /* ============ সেটিংস (অ্যাপের নিজের localStorage) ============ */
 const SETTINGS_KEY = 'hview.settings';
-let settings = { lang: 'en', font: 'normal', autoUpdate: true };
+let settings = { lang: 'en', font: 'normal', autoUpdate: true, askUpdate: true };
 function loadSettings() {
   try { settings = Object.assign(settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')); } catch (e) {}
   lang = settings.lang === 'bn' ? 'bn' : 'en';
@@ -322,6 +337,7 @@ function applyFont() {
 $('setLang').onchange = () => { lang = $('setLang').value; settings.lang = lang; saveSettings(); applyLang(); };
 $('setFont').onchange = () => { settings.font = $('setFont').value; saveSettings(); applyFont(); };
 $('setAuto').onchange = () => { settings.autoUpdate = $('setAuto').checked; saveSettings(); };
+$('setAsk').onchange = () => { settings.askUpdate = $('setAsk').checked; saveSettings(); };
 
 /* ============ ডেটাবেস (IndexedDB) ============ */
 const DB_NAME = 'hview';
@@ -403,17 +419,73 @@ async function renderList() {
 /* ============ ফাইল খোলা ============ */
 $('btnOpen').onclick = () => $('pickHtml').click();
 $('pickHtml').onchange = async (e) => {
-  const f = e.target.files[0];
+  const files = Array.from(e.target.files || []);
   e.target.value = '';
-  if (!f) return;
+  if (!files.length) return;
+  const main = files.find(f => /^index\.html?$/i.test(f.name)) || files.find(f => /\.html?$/i.test(f.name));
+  if (!main) { toast(t('couldNotOpen')); return; }
   try {
-    const html = await f.text();
+    const html = await main.text();
+    const assets = {};
+    for (const f of files) {
+      if (f === main) continue;
+      assets[f.name] = { type: f.type || '', data: await blobToB64(f) };
+    }
     const id = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
-    await putPage({ id, name: f.name.replace(/\.html?$/i, ''), html, added: Date.now(), last: Date.now(), fav: false });
+    await putPage({ id, name: main.name.replace(/\.html?$/i, ''), html, assets, added: Date.now(), last: Date.now(), fav: false });
     toast(t('pageAdded'));
     openPage(id);
   } catch (err) { toast(t('couldNotOpen')); }
 };
+
+function blobToB64(blob) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(',')[1] || '');
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(blob);
+  });
+}
+
+/* পাতার সাথে আনা CSS, JS ও ছবি: পাতার ভেতরেই বসিয়ে দেওয়া, যাতে বাইরের ফাইল না লাগে */
+function resolveAsset(ref, assets) {
+  if (!ref || /^(https?:|data:|blob:|#|mailto:|tel:|javascript:)/i.test(ref)) return null;
+  let clean = ref.split('#')[0].split('?')[0].replace(/^\.\//, '').replace(/^\/+/, '');
+  try { clean = decodeURIComponent(clean); } catch (e) {}
+  if (assets[clean]) return clean;
+  const keys = Object.keys(assets);
+  return keys.find(k => clean.endsWith('/' + k) || k.endsWith('/' + clean)) || null;
+}
+
+function inlineAssets(html, assets) {
+  if (!assets || !Object.keys(assets).length) return html;
+  const toText = b64 => {
+    try { return new TextDecoder().decode(Uint8Array.from(atob(b64), c => c.charCodeAt(0))); }
+    catch (e) { return ''; }
+  };
+  const toUri = a => 'data:' + (a.type || 'application/octet-stream') + ';base64,' + a.data;
+  html = html.replace(/<link\b[^>]*>/gi, tag => {
+    if (!/rel\s*=\s*["']?stylesheet/i.test(tag)) return tag;
+    const m = tag.match(/href\s*=\s*["']([^"']+)["']/i);
+    const k = m && resolveAsset(m[1], assets);
+    if (!k) return tag;
+    return '<style>' + toText(assets[k].data).replace(/<\/style/gi, '<\\/style') + '<\/style>';
+  });
+  html = html.replace(/<script\b([^>]*?)\bsrc\s*=\s*["']([^"']+)["']([^>]*)>\s*<\/script>/gi, (all, a, src) => {
+    const k = resolveAsset(src, assets);
+    if (!k) return all;
+    return '<script>' + toText(assets[k].data).replace(/<\/script/gi, '<\\/script') + '<\/script>';
+  });
+  html = html.replace(/(\ssrc\s*=\s*)(["'])([^"']+)\2/gi, (all, pre, q, ref) => {
+    const k = resolveAsset(ref, assets);
+    return k ? pre + q + toUri(assets[k]) + q : all;
+  });
+  html = html.replace(/url\(\s*(["']?)([^"')]+)\1\s*\)/gi, (all, q, ref) => {
+    const k = resolveAsset(ref, assets);
+    return k && /^image\//.test(assets[k].type || '') ? 'url("' + toUri(assets[k]) + '")' : all;
+  });
+  return html;
+}
 
 /* ============ পাতা দেখা ============ */
 const SHIM = `<script>(function(){
@@ -471,7 +543,7 @@ async function openPage(id) {
   $('vTitle').textContent = p.name;
   $('vSub').textContent = fmtDate(p.last);
   setFavLabel();
-  $('frame').srcdoc = buildSrcdoc(p.html, currentStore, id);
+  $('frame').srcdoc = buildSrcdoc(inlineAssets(p.html, p.assets), currentStore, id);
   show('viewer');
 }
 
@@ -484,12 +556,49 @@ function closeViewer() {
 }
 $('btnBack').onclick = closeViewer;
 
+/* Android-এর back বাটন: আগে পাতা বন্ধ, তারপর অ্যাপ থেকে বের হওয়া */
+window.hvBack = function () {
+  if (!$('viewer').classList.contains('hidden')) { closeViewer(); return true; }
+  if (!$('home').classList.contains('hidden')) return false;
+  show('home'); return true;
+};
+
+/* ফোনের প্রিন্ট: পাতার HTML নিয়ে native print-এ পাঠানো */
+function doPrint() {
+  let html = '';
+  try {
+    const c = $('frame').contentDocument.documentElement.cloneNode(true);
+    c.querySelectorAll('script').forEach(s => s.remove());
+    html = '<!doctype html>' + c.outerHTML;
+  } catch (err) { toast(t('printFail')); return; }
+  if (window.HviewNative && window.HviewNative.printHtml) window.HviewNative.printHtml(html);
+  else toast(t('printFail'));
+}
+
+/* অ্যাপের ভেতরের হ্যাঁ/না প্রশ্ন (browser-এর confirm-এর বদলে) */
+function ask(msg) {
+  return new Promise(resolve => {
+    const wrap = document.createElement('div');
+    wrap.className = 'askbox';
+    wrap.innerHTML = '<div class="askcard"><p></p><div class="askbtns"><button class="btn" data-v="0"></button><button class="btn primary2" data-v="1"></button></div></div>';
+    wrap.querySelector('p').textContent = msg;
+    wrap.querySelector('[data-v="0"]').textContent = t('askLater');
+    wrap.querySelector('[data-v="1"]').textContent = t('askYes');
+    wrap.addEventListener('click', e => {
+      const v = e.target && e.target.getAttribute ? e.target.getAttribute('data-v') : null;
+      if (v === null) return;
+      wrap.remove(); resolve(v === '1');
+    });
+    document.body.appendChild(wrap);
+  });
+}
+
 window.addEventListener('message', async (e) => {
   if (!current || e.source !== $('frame').contentWindow) return;
   const m = e.data || {};
   if (m.hv === 'download') { await saveDownload(m); return; }
   if (m.hv === 'downloadFail') { toast(t('downloadFailed')); return; }
-  if (m.hv === 'print') { toast(t('printSoon')); return; }
+  if (m.hv === 'print') { doPrint(); return; }
   if (m.hv === 'set') currentStore[m.k] = m.v;
   else if (m.hv === 'del') delete currentStore[m.k];
   else if (m.hv === 'clear') currentStore = {};
@@ -543,7 +652,7 @@ $('mRemove').onclick = async () => {
 };
 
 /* ============ সেটিংস, গাইড ও ডেটা ============ */
-$('btnSettings').onclick = () => { $('setAuto').checked = !!settings.autoUpdate; show('settings'); };
+$('btnSettings').onclick = () => { $('setAuto').checked = !!settings.autoUpdate; $('setAsk').checked = settings.askUpdate !== false; show('settings'); };
 $('btnSetBack').onclick = () => show('home');
 $('btnGuide').onclick = () => show('guideScreen');
 $('btnGuide2').onclick = () => show('guideScreen');
@@ -586,13 +695,36 @@ const SRC_MARK = 'hv-src';
 
 function idbGetApp() { return tx('app', 'readonly', s => s.get('current')); }
 
+/* সেভ করা আপডেট একটি পূর্ণ-পর্দার iframe-এ চালায় (document.write নয়, যাতে পুরনো স্ক্রিপ্টের সাথে সংঘর্ষ না হয়).
+   ৮ সেকেন্ডের মধ্যে ঠিকমতো শুরু না হলে আপডেট বাদ দিয়ে built-in সংস্করণে ফেরে। */
 async function applyStoredUpdate() {
-  if (document.querySelector('meta[name="' + SRC_MARK + '"]')) return false;
+  if (window.parent !== window) return false;          // iframe-এর ভেতর থেকে নিজেকে আবার লোড করবে না
   let rec = null;
   try { rec = await idbGetApp(); } catch (e) { return false; }
   if (!rec || !rec.html) return false;
-  document.open(); document.write(rec.html); document.close();
-  return true;
+  return new Promise(resolve => {
+    const fr = document.createElement('iframe');
+    fr.id = 'upd';
+    fr.setAttribute('sandbox', 'allow-scripts allow-forms allow-downloads allow-same-origin allow-modals allow-popups');
+    fr.setAttribute('allow', 'camera; microphone');
+    fr.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:50;background:#eef3fb';
+    const timer = setTimeout(fail, 8000);
+    function onMsg(e) {
+      if (e.source === fr.contentWindow && e.data && e.data.hv === 'ready') {
+        clearTimeout(timer); window.removeEventListener('message', onMsg); resolve(true);
+      }
+    }
+    function fail() {
+      window.removeEventListener('message', onMsg);
+      fr.remove();
+      tx('app', 'readwrite', s => s.delete('current')).catch(() => {});
+      toast(t('updateRolledBack'));
+      resolve(false);
+    }
+    window.addEventListener('message', onMsg);
+    fr.srcdoc = rec.html;
+    document.body.appendChild(fr);
+  });
 }
 
 async function checkUpdate(silent) {
@@ -603,7 +735,7 @@ async function checkUpdate(silent) {
     const m = await mres.json();
     const cur = await idbGetApp();
     if (cur && cur.sha === m.sha256) { if (!silent) toast(t('upToDate')); return; }
-    if (!silent && !confirm(t('updateFound'))) return;
+    if (settings.askUpdate !== false && !(await ask(t('updateFound')))) return;
     const hres = await fetch(UPDATE_BASE + 'index.html', { cache: 'no-store' });
     if (!hres.ok) throw new Error('file');
     const html = await hres.text();
@@ -634,6 +766,8 @@ applyStoredUpdate().then(applied => {
   renderList();
   if (settings.autoUpdate) checkUpdate(true);
 }).catch(() => { renderList(); });
+// আপডেট iframe-এর ভেতরে চললে বাইরের শেলকে জানানো যে শুরু হয়েছে
+if (window.parent !== window) { try { window.parent.postMessage({ hv: 'ready' }, '*'); } catch (e) {} }
 </script>
 </body>
 </html>
