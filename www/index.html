@@ -212,6 +212,9 @@ const STR = {
   updateDone:  ['Updated. Restarting the app…', 'আপডেট হয়েছে। অ্যাপ নতুন করে চালু হচ্ছে…'],
   updateFailed:['Update failed', 'আপডেট করা যায়নি'],
   back:        ['Back', 'পেছনে'],
+  downloadDone:['File saved. Choose an app to open it.', 'ফাইল সেভ হয়েছে। খুলতে অ্যাপ বেছে নিন।'],
+  downloadFailed:['Could not save the file', 'ফাইল সেভ করা যায়নি'],
+  printSoon:   ['Printing is not available yet in this version', 'এই সংস্করণে প্রিন্ট এখনো চালু হয়নি'],
   menu:        ['Menu', 'মেনু'],
   guideBody:   ['GUIDE_EN', 'GUIDE_BN']
 };
@@ -431,6 +434,20 @@ const SHIM = `<script>(function(){
     idb.open = function(n, v){ return rawOpen(ns + n, v); };
     idb.deleteDatabase = function(n){ return rawDel(ns + n); };
   } catch(e) {}
+  document.addEventListener('click', function(e){
+    var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+    if (!a) return;
+    var href = a.href || '';
+    if (!(a.hasAttribute('download') || href.indexOf('blob:') === 0 || href.indexOf('data:') === 0)) return;
+    e.preventDefault(); e.stopPropagation();
+    var name = a.getAttribute('download') || 'file';
+    fetch(href).then(function(r){ return r.blob(); }).then(function(b){
+      var fr = new FileReader();
+      fr.onload = function(){ parent.postMessage({hv:'download', name:name, mime:b.type, data:String(fr.result).split(',')[1]}, '*'); };
+      fr.readAsDataURL(b);
+    }).catch(function(){ parent.postMessage({hv:'downloadFail'}, '*'); });
+  }, true);
+  window.print = function(){ parent.postMessage({hv:'print'}, '*'); };
 })();<\/script>`;
 
 function buildSrcdoc(html, data, id) {
@@ -470,12 +487,35 @@ $('btnBack').onclick = closeViewer;
 window.addEventListener('message', async (e) => {
   if (!current || e.source !== $('frame').contentWindow) return;
   const m = e.data || {};
+  if (m.hv === 'download') { await saveDownload(m); return; }
+  if (m.hv === 'downloadFail') { toast(t('downloadFailed')); return; }
+  if (m.hv === 'print') { toast(t('printSoon')); return; }
   if (m.hv === 'set') currentStore[m.k] = m.v;
   else if (m.hv === 'del') delete currentStore[m.k];
   else if (m.hv === 'clear') currentStore = {};
   else return;
   await putData({ id: current.id, store: currentStore, updated: Date.now() });
 });
+
+/* ============ ফাইল download: Hview-এর ভেতর থেকে সেভ ও Share ============ */
+async function saveDownload(m) {
+  const name = String(m.name || 'file').replace(/[\\/:*?"<>|]/g, '_');
+  const C = window.Capacitor;
+  try {
+    if (C && C.Plugins && C.Plugins.Filesystem) {
+      const res = await C.Plugins.Filesystem.writeFile({
+        path: 'Hview/' + name, data: m.data, directory: 'DOCUMENTS', recursive: true
+      });
+      if (C.Plugins.Share) await C.Plugins.Share.share({ title: name, files: [res.uri] });
+      toast(t('downloadDone'));
+      return;
+    }
+  } catch (err) { toast(t('downloadFailed')); return; }
+  // ব্রাউজারে চললে সাধারণ download
+  const a = document.createElement('a');
+  a.href = 'data:' + (m.mime || 'application/octet-stream') + ';base64,' + m.data;
+  a.download = name; a.click();
+}
 
 /* ============ মেনু ============ */
 function openMenu() { $('menu').classList.remove('hidden'); $('shade').classList.remove('hidden'); }
