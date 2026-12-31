@@ -509,19 +509,31 @@ const SHIM = `<script>(function(){
     idb.open = function(n, v){ return rawOpen(ns + n, v); };
     idb.deleteDatabase = function(n){ return rawDel(ns + n); };
   } catch(e) {}
-  document.addEventListener('click', function(e){
-    var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
-    if (!a) return;
+  function hvDownload(a){
     var href = a.href || '';
-    if (!(a.hasAttribute('download') || href.indexOf('blob:') === 0 || href.indexOf('data:') === 0)) return;
-    e.preventDefault(); e.stopPropagation();
+    if (!(a.hasAttribute('download') || href.indexOf('blob:') === 0 || href.indexOf('data:') === 0)) return false;
     var name = a.getAttribute('download') || 'file';
     fetch(href).then(function(r){ return r.blob(); }).then(function(b){
       var fr = new FileReader();
       fr.onload = function(){ parent.postMessage({hv:'download', name:name, mime:b.type, data:String(fr.result).split(',')[1]}, '*'); };
       fr.readAsDataURL(b);
     }).catch(function(){ parent.postMessage({hv:'downloadFail'}, '*'); });
+    return true;
+  }
+  /* বোতামে ক্লিক (আসল ক্লিক) */
+  document.addEventListener('click', function(e){
+    var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+    if (!a) return;
+    if (hvDownload(a)) { e.preventDefault(); e.stopPropagation(); }
   }, true);
+  /* PDF/Excel লাইব্রেরি সরাসরি a.click() বা dispatchEvent করে, অনেক সময় লিংকটি পাতায় যুক্ত না থাকে */
+  var hvOrigClick = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = function(){ if (hvDownload(this)) return; return hvOrigClick.call(this); };
+  var hvOrigDispatch = EventTarget.prototype.dispatchEvent;
+  EventTarget.prototype.dispatchEvent = function(ev){
+    if (ev && ev.type === 'click' && this instanceof HTMLAnchorElement && hvDownload(this)) return true;
+    return hvOrigDispatch.call(this, ev);
+  };
   window.print = function(){ parent.postMessage({hv:'print'}, '*'); };
   window.addEventListener('error', function(e){ parent.postMessage({hv:'jserr', m: (e && e.message) || 'error'}, '*'); });
   window.addEventListener('unhandledrejection', function(e){ var r = e && e.reason; parent.postMessage({hv:'jserr', m: String((r && r.message) || r)}, '*'); });
