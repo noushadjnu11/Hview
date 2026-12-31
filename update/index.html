@@ -1,0 +1,780 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hview</title>
+<style>
+  :root { --blue:#0b3d91; --bg:#eef3fb; --card:#fff; --fg:#0b1f3f; --muted:#6b7a90; --line:#d7e1f0; --gold:#f2b705; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--fg); font-family:'Inter','Hind Siliguri',system-ui,sans-serif; }
+  body { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); overflow:hidden; }
+  .hidden { display:none !important; }
+  .screen { position:fixed; inset:0; display:flex; flex-direction:column; background:var(--bg); padding-top: env(safe-area-inset-top,0px); }
+  header { background:var(--blue); color:#fff; padding:14px; display:flex; align-items:center; gap:8px; min-height:60px; flex-shrink:0; }
+  header .title { flex:1; min-width:0; }
+  header h1 { font-size:18px; margin:0; }
+  header small { opacity:.85; font-size:12px; font-family:'Hind Siliguri',sans-serif; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block; }
+  .iconbtn { width:40px; height:40px; border-radius:50%; border:0; background:rgba(255,255,255,.16); color:#fff; font-size:18px; display:flex; align-items:center; justify-content:center; flex-shrink:0; padding:0; }
+  main { padding:16px; display:flex; flex-direction:column; gap:12px; flex:1; min-height:0; overflow:auto; }
+  .card { background:var(--card); border-radius:14px; padding:12px 10px 12px 14px; display:flex; align-items:center; gap:12px; border:1px solid var(--line); cursor:pointer; }
+  .badge { width:44px; height:44px; border-radius:10px; background:#e3ecfb; color:var(--blue); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:12px; flex-shrink:0; }
+  .grow { flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; }
+  .grow b { font-size:15px; font-weight:600; font-family:'Hind Siliguri',sans-serif; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .grow span { font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .star { width:40px; height:40px; border:0; background:none; font-size:22px; color:#b8c4d6; flex-shrink:0; padding:0; }
+  .star.on { color:var(--gold); }
+  .primary { background:var(--blue); color:#fff; border:0; border-radius:14px; height:48px; font-size:15px; font-weight:600; font-family:'Hind Siliguri',sans-serif; flex-shrink:0; }
+  .empty { text-align:center; color:var(--muted); font-size:14px; margin-top:24px; font-family:'Hind Siliguri',sans-serif; line-height:1.7; }
+  .section { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px; display:flex; flex-direction:column; gap:12px; flex-shrink:0; }
+  .section h3 { margin:0; font-size:13px; color:var(--blue); font-family:'Hind Siliguri',sans-serif; }
+  .setrow { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; font-size:15px; font-family:'Hind Siliguri',sans-serif; }
+  .setrow select { font-size:14px; padding:8px; border-radius:8px; border:1px solid var(--line); background:#fff; color:var(--fg); }
+  .btn { background:#e3ecfb; color:var(--blue); border:0; border-radius:12px; padding:12px; font-size:14px; font-weight:600; font-family:'Hind Siliguri',sans-serif; text-align:left; text-decoration:none; display:block; }
+  .btn.danger { background:#fde8e7; color:#b3261e; }
+  .dev .name { font-size:15px; font-weight:700; text-align:center; }
+  .dev .row { display:flex; justify-content:space-around; gap:6px; }
+  .dev .col { display:flex; flex-direction:column; align-items:center; gap:6px; flex:1; min-width:0; }
+  .dev a.cbtn { width:50px; height:50px; border-radius:50%; background:var(--blue); color:#fff; display:flex; align-items:center; justify-content:center; text-decoration:none; font-weight:700; font-size:22px; }
+  .dev .txt { font-size:11px; color:var(--fg); text-align:center; word-break:break-all; user-select:text; -webkit-user-select:text; }
+  .guide { font-size:14px; line-height:1.7; font-family:'Hind Siliguri',sans-serif; }
+  .guide h4 { margin:14px 0 4px; font-size:15px; color:var(--blue); }
+  .guide p, .guide li { margin:4px 0; }
+  .guide ul { padding-left:20px; margin:4px 0; }
+  #viewer iframe { flex:1; width:100%; border:0; background:#fff; }
+  #menu { position:fixed; top:calc(env(safe-area-inset-top,0px) + 64px); right:10px; width:250px; background:#fff; border-radius:14px; box-shadow:0 12px 30px rgba(5,20,50,.25); padding:6px; display:flex; flex-direction:column; z-index:20; }
+  #menu button { text-align:left; background:none; border:0; padding:11px 12px; font-size:14px; border-radius:10px; font-family:'Hind Siliguri',sans-serif; color:var(--fg); }
+  #menu button:active { background:#e3ecfb; }
+  #menu .danger { color:#b3261e; }
+  #shade { position:fixed; inset:0; background:rgba(5,20,50,.25); z-index:15; }
+  .askbox { position:fixed; inset:0; background:rgba(5,20,50,.45); display:flex; align-items:center; justify-content:center; padding:16px; z-index:40; }
+  .askcard { background:#fff; border-radius:16px; padding:18px; width:100%; max-width:360px; font-family:'Hind Siliguri',sans-serif; font-size:15px; line-height:1.6; }
+  .askbtns { display:flex; gap:10px; margin-top:14px; }
+  .askbtns .btn { flex:1; text-align:center; }
+  .askbtns .primary2 { background:var(--blue); color:#fff; }
+  .toast { position:fixed; left:16px; right:16px; bottom:calc(env(safe-area-inset-bottom,0px) + 16px); background:#0b1f3f; color:#fff; border-radius:12px; padding:12px 14px; font-size:14px; z-index:30; font-family:'Hind Siliguri',sans-serif; }
+</style>
+</head>
+<body>
+
+<!-- হোম -->
+<section id="home" class="screen">
+  <header>
+    <div class="title">
+      <h1>Hview</h1>
+      <small data-i18n="appSub"></small>
+    </div>
+    <button class="iconbtn" id="btnGuide" title="Guide">?</button>
+    <button class="iconbtn" id="btnSettings" title="Settings">⚙</button>
+  </header>
+  <main>
+    <button class="primary" id="btnOpen" data-i18n="open"></button>
+    <div id="list" style="display:flex;flex-direction:column;gap:10px"></div>
+    <div id="emptyMsg" class="empty hidden" data-i18n="empty"></div>
+    <div class="section dev" id="devHome" style="margin-top:auto"></div>
+  </main>
+</section>
+
+<!-- পাতা দেখা -->
+<section id="viewer" class="screen hidden">
+  <header>
+    <button class="iconbtn" id="btnBack" title="Back">‹</button>
+    <div class="title">
+      <h1 id="vTitle">—</h1>
+      <small id="vSub"></small>
+    </div>
+    <button class="iconbtn" id="btnMenu" title="Menu">⋮</button>
+  </header>
+  <iframe id="frame" sandbox="allow-scripts allow-forms allow-downloads allow-same-origin allow-modals allow-popups" allow="camera; microphone" title="Page"></iframe>
+</section>
+
+<!-- সেটিংস -->
+<section id="settings" class="screen hidden">
+  <header>
+    <button class="iconbtn" id="btnSetBack" title="Back">‹</button>
+    <div class="title"><h1 data-i18n="settings"></h1></div>
+  </header>
+  <main>
+    <div class="section">
+      <h3 data-i18n="sGeneral"></h3>
+      <div class="setrow"><span data-i18n="language"></span>
+        <select id="setLang">
+          <option value="en">English</option>
+          <option value="bn">বাংলা</option>
+        </select>
+      </div>
+      <div class="setrow"><span data-i18n="fontSize"></span>
+        <select id="setFont">
+          <option value="small" data-i18n="fsSmall"></option>
+          <option value="normal" data-i18n="fsNormal"></option>
+          <option value="large" data-i18n="fsLarge"></option>
+        </select>
+      </div>
+    </div>
+
+    <div class="section">
+      <h3 data-i18n="sUpdate"></h3>
+      <div class="setrow"><span data-i18n="autoUpdate"></span>
+        <input type="checkbox" id="setAuto">
+      </div>
+      <div class="setrow"><span data-i18n="askUpdate"></span>
+        <input type="checkbox" id="setAsk">
+      </div>
+      <button class="btn" id="btnCheckUpdate" data-i18n="checkUpdate"></button>
+      <button class="btn danger" id="btnFactory" data-i18n="factory"></button>
+    </div>
+
+    <div class="section">
+      <h3 data-i18n="sData"></h3>
+      <button class="btn" id="btnBackup" data-i18n="backup"></button>
+      <button class="btn" id="btnRestore" data-i18n="restore"></button>
+    </div>
+
+    <div class="section">
+      <h3 data-i18n="sHelp"></h3>
+      <button class="btn" id="btnGuide2" data-i18n="guide"></button>
+    </div>
+
+    <div class="section dev" id="devSettings"></div>
+
+    <div class="section">
+      <h3 data-i18n="sAbout"></h3>
+      <div class="setrow"><span data-i18n="version"></span><span>1.2.0</span></div>
+    </div>
+  </main>
+</section>
+
+<!-- কিভাবে চলে -->
+<section id="guideScreen" class="screen hidden">
+  <header>
+    <button class="iconbtn" id="btnGuideBack" title="Back">‹</button>
+    <div class="title"><h1 data-i18n="guideTitle"></h1></div>
+  </header>
+  <main>
+    <div class="section guide" id="guideBody"></div>
+  </main>
+</section>
+
+<div id="shade" class="hidden"></div>
+<div id="menu" class="hidden">
+  <button id="mFav"></button>
+  <button id="mReload"></button>
+  <button id="mRemove" class="danger"></button>
+</div>
+
+<input type="file" id="pickHtml" multiple class="hidden">
+<input type="file" id="pickBackup" accept=".json,application/json" class="hidden">
+
+<script>
+const $ = id => document.getElementById(id);
+
+/* ============ ভাষা (ডিফল্ট English, বাংলা বদলানো যায়) ============ */
+const STR = {
+  appSub:      ['HTML page box', 'HTML পাতার বাক্স'],
+  open:        ['+ Open file', '+ ফাইল খুলুন'],
+  empty:       ['No pages yet.<br>Tap "Open file" to add one.', 'এখনো কোনো পাতা নেই।<br>"ফাইল খুলুন" চাপুন।'],
+  settings:    ['Settings', 'সেটিংস'],
+  sGeneral:    ['General', 'সাধারণ'],
+  language:    ['Language', 'ভাষা'],
+  fontSize:    ['Font size', 'লেখার আকার'],
+  fsSmall:     ['Small', 'ছোট'],
+  fsNormal:    ['Normal', 'মাঝারি'],
+  fsLarge:     ['Large', 'বড়'],
+  sUpdate:     ['Updates', 'আপডেট'],
+  autoUpdate:  ['Check for updates on start', 'শুরুতে আপডেট দেখুন'],
+  checkUpdate: ['Check for update now', 'এখনই আপডেট দেখুন'],
+  factory:     ['Go back to built-in version', 'মূল সংস্করণে ফিরুন'],
+  factoryConfirm: ['Return to built-in version? Your pages stay.', 'মূল সংস্করণে ফিরবেন? পাতার ডেটা থাকবে।'],
+  sData:       ['Data', 'ডেটা'],
+  backup:      ['Backup (save all pages & data)', 'ব্যাকআপ (সব পাতা ও ডেটা সংরক্ষণ)'],
+  restore:     ['Restore from backup', 'ব্যাকআপ থেকে ফেরত'],
+  backupSaved: ['Backup saved', 'ব্যাকআপ তৈরি হয়েছে'],
+  restored:    ['Restored', 'ফেরত দেওয়া হয়েছে'],
+  invalidBackup: ['This backup file is not valid', 'ফাইলটি ঠিক নয়'],
+  sHelp:       ['Help', 'সাহায্য'],
+  guide:       ['How to use Hview', 'Hview কিভাবে ব্যবহার করবেন'],
+  guideTitle:  ['How to use', 'কিভাবে চলে'],
+  sDeveloper:  ['Developer', 'ডেভেলপার'],
+  call:        ['Call', 'কল'],
+  email:       ['Email', 'ইমেইল'],
+  facebook:    ['Facebook', 'ফেসবুক'],
+  sAbout:      ['About', 'সম্পর্কে'],
+  version:     ['Version', 'সংস্করণ'],
+  pageAdded:   ['Page added', 'পাতা যুক্ত হয়েছে'],
+  couldNotOpen:['Could not open file', 'ফাইলটি খোলা যায়নি'],
+  notFound:    ['Page not found', 'পাতাটি পাওয়া যায়নি'],
+  removeConfirm:['Remove this page and its saved data?', 'এই পাতা ও এর সেভড ডেটা মুছবেন?'],
+  removed:     ['Removed', 'মুছে ফেলা হয়েছে'],
+  favAdd:      ['☆ Add to favourites', '☆ পছন্দে যোগ'],
+  favRemove:   ['★ Remove from favourites', '★ পছন্দ থেকে সরান'],
+  favAdded:    ['Added to favourites', 'পছন্দে যুক্ত হয়েছে'],
+  favRemoved:  ['Removed from favourites', 'পছন্দ থেকে সরানো হয়েছে'],
+  favTitleAdd: ['Favourite', 'পছন্দ'],
+  favTitleRemove: ['Unfavourite', 'পছন্দ থেকে সরান'],
+  reload:      ['⟳ Reload', '⟳ নতুন করে লোড'],
+  remove:      ['🗑 Remove page', '🗑 এই পাতা মুছুন'],
+  noInternet:  ['No internet', 'ইন্টারনেট নেই'],
+  upToDate:    ['App is up to date', 'অ্যাপ আপ-টু-ডেট'],
+  updateFound: ['New update found. Download?', 'নতুন আপডেট পাওয়া গেছে। নামাবেন?'],
+  updateReady: ['New version ready. It will open next time you start the app.', 'নতুন সংস্করণ প্রস্তুত। পরের বার খুললে চালু হবে।'],
+  updateDone:  ['Updated. Restarting the app…', 'আপডেট হয়েছে। অ্যাপ নতুন করে চালু হচ্ছে…'],
+  updateFailed:['Update failed', 'আপডেট করা যায়নি'],
+  back:        ['Back', 'পেছনে'],
+  downloadDone:['Saved in Documents/Hview', 'Documents/Hview ফোল্ডারে সেভ হয়েছে'],
+  downloadAsk: ['Share it now?', 'এখনই শেয়ার করবেন?'],
+  shareNow:    ['Share', 'শেয়ার'],
+  justSave:    ['Just save', 'শুধু সেভ'],
+  downloadFailed:['Could not save the file', 'ফাইল সেভ করা যায়নি'],
+  askUpdate:   ['Ask before updating', 'আপডেটের আগে অনুমতি চাই'],
+  askYes:      ['Update now', 'এখন আপডেট'],
+  askLater:    ['Later', 'পরে'],
+  printFail:   ['Printing is not available here', 'এখানে প্রিন্ট করা যাচ্ছে না'],
+  updateRolledBack:['New update did not start. Went back to the built-in version.', 'নতুন আপডেট চালু হয়নি। মূল সংস্করণে ফেরা হয়েছে।'],
+  printSoon:   ['Printing is not available yet in this version', 'এই সংস্করণে প্রিন্ট এখনো চালু হয়নি'],
+  menu:        ['Menu', 'মেনু'],
+  guideBody:   ['GUIDE_EN', 'GUIDE_BN']
+};
+let lang = 'en';
+function t(k) { const v = STR[k]; if (!v) return k; return lang === 'bn' ? v[1] : v[0]; }
+
+const GUIDE_EN = `
+<h4>1. Open a page</h4>
+<p>Tap <b>+ Open file</b> and pick the .html file from your phone. It is added to your list.</p>
+<p>If the page uses other files (CSS, JavaScript, images), select all of them together in the same picker, with the main <b>index.html</b> included. They are saved with the page.</p>
+<h4>2. Favourites</h4>
+<p>Tap the ☆ beside a page to mark it as a favourite. Favourites always stay at the top. You can also use the ⋮ menu inside a page.</p>
+<h4>3. Your data is saved</h4>
+<p>Anything a page saves (forms, entries, settings) is kept inside Hview. It stays after you close and reopen the app.</p>
+<h4>4. Backup and restore</h4>
+<ul>
+<li><b>Backup</b> saves all pages and their data into one file. Keep it in Google Drive or another safe place.</li>
+<li><b>Restore</b> brings everything back from that file.</li>
+</ul>
+<p>Make a backup before you uninstall the app or change phones.</p>
+<h4>5. Updates</h4>
+<p>Hview can update itself from the internet without a new APK. Turn on <b>Check for updates on start</b> in Settings, or tap <b>Check for update now</b>.</p>
+<h4>6. Go back to the built-in version</h4>
+<p>If an update causes a problem, use <b>Go back to built-in version</b>. Your pages stay.</p>
+<h4>7. Language and font size</h4>
+<p>Change them in Settings. The app starts in English.</p>
+<h4>Safety</h4>
+<p>Open only HTML files from people you trust. A page can read the data saved in Hview.</p>
+<h4>Contact</h4>
+<p>Md Noushad Ahmed — use the Developer buttons in Settings.</p>`;
+
+const GUIDE_BN = `
+<h4>১. পাতা খোলা</h4>
+<p><b>+ ফাইল খুলুন</b> চাপুন, ফোন থেকে .html ফাইল বেছে নিন। সেটি তালিকায় যুক্ত হবে।</p>
+<p>পাতার সাথে অন্য ফাইল (CSS, JavaScript, ছবি) থাকলে সব ফাইল একসাথে বেছে নিন, মূল <b>index.html</b> সহ। সেগুলোও পাতার সাথে সেভ হবে।</p>
+<h4>২. পছন্দ (Favourite)</h4>
+<p>পাতার পাশের ☆ চাপলে সেটি পছন্দের হবে। পছন্দের পাতা সবসময় উপরে থাকে। পাতা খোলা অবস্থায় ⋮ মেনু থেকেও পছন্দে যোগ করা যায়।</p>
+<h4>৩. ডেটা সংরক্ষণ</h4>
+<p>পাতায় যা সেভ হয় (ফর্ম, এন্ট্রি, সেটিংস), তা Hview-এর ভেতরে থাকে। অ্যাপ বন্ধ করে আবার খুললেও থাকবে।</p>
+<h4>৪. ব্যাকআপ ও ফেরত</h4>
+<ul>
+<li><b>ব্যাকআপ</b> সব পাতা ও ডেটা একটি ফাইলে সংরক্ষণ করে। ফাইলটি Google Drive বা নিরাপদ জায়গায় রাখুন।</li>
+<li><b>ফেরত</b> সেই ফাইল থেকে সবকিছু ফিরিয়ে আনে।</li>
+</ul>
+<p>অ্যাপ আনইনস্টল করা বা ফোন বদলানোর আগে ব্যাকআপ নিন।</p>
+<h4>৫. আপডেট</h4>
+<p>APK ছাড়াই ইন্টারনেট থেকে অ্যাপ নিজে আপডেট হতে পারে। সেটিংসে <b>শুরুতে আপডেট দেখুন</b> চালু রাখুন, বা <b>এখনই আপডেট দেখুন</b> চাপুন।</p>
+<h4>৬. মূল সংস্করণে ফেরা</h4>
+<p>কোনো আপডেটে সমস্যা হলে <b>মূল সংস্করণে ফিরুন</b> চাপুন। পাতার ডেটা থাকবে।</p>
+<h4>৭. ভাষা ও লেখার আকার</h4>
+<p>সেটিংসে বদলানো যায়। অ্যাপ ইংরেজিতে শুরু হয়।</p>
+<h4>নিরাপত্তা</h4>
+<p>শুধু বিশ্বস্ত মানুষের দেওয়া HTML ফাইল খুলুন। পাতা Hview-এর সেভড ডেটা পড়তে পারে।</p>
+<h4>যোগাযোগ</h4>
+<p>Md Noushad Ahmed — সেটিংসের ডেভেলপার বোতাম ব্যবহার করুন।</p>`;
+
+const DEV_HTML = () => `
+  <h3>${t('sDeveloper')}</h3>
+  <div class="name">Md Noushad Ahmed</div>
+  <div class="row">
+    <div class="col">
+      <a class="cbtn" href="tel:01744555903" title="${t('call')}">☏</a>
+      <div class="txt">01744555903</div>
+    </div>
+    <div class="col">
+      <a class="cbtn" href="https://fb.com/nsd.nl" target="_blank" rel="noopener" title="${t('facebook')}">f</a>
+      <div class="txt">fb.com/nsd.nl</div>
+    </div>
+    <div class="col">
+      <a class="cbtn" href="mailto:noushadjnu11@gmail.com" title="${t('email')}">✉</a>
+      <div class="txt">noushadjnu11@gmail.com</div>
+    </div>
+  </div>`;
+
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const k = el.getAttribute('data-i18n');
+    if (k === 'empty' || k === 'appSub' || k === 'open' || k === 'settings' || k === 'guideTitle' || k === 'fsSmall' || k === 'fsNormal' || k === 'fsLarge') {
+      if (k === 'empty') el.innerHTML = t(k); else el.textContent = t(k);
+    } else el.textContent = t(k);
+  });
+  $('setLang').value = lang;
+  $('devHome').innerHTML = DEV_HTML();
+  $('devSettings').innerHTML = DEV_HTML();
+  $('guideBody').innerHTML = lang === 'bn' ? GUIDE_BN : GUIDE_EN;
+  renderList();
+  if (current) setFavLabel();
+}
+
+/* ============ সেটিংস (অ্যাপের নিজের localStorage) ============ */
+const SETTINGS_KEY = 'hview.settings';
+let settings = { lang: 'en', font: 'normal', autoUpdate: true, askUpdate: true };
+function loadSettings() {
+  try { settings = Object.assign(settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')); } catch (e) {}
+  lang = settings.lang === 'bn' ? 'bn' : 'en';
+  applyFont();
+}
+function saveSettings() {
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
+}
+function applyFont() {
+  const z = settings.font === 'small' ? '0.9' : settings.font === 'large' ? '1.12' : '1';
+  document.body.style.zoom = z;
+  $('setFont').value = settings.font;
+}
+$('setLang').onchange = () => { lang = $('setLang').value; settings.lang = lang; saveSettings(); applyLang(); };
+$('setFont').onchange = () => { settings.font = $('setFont').value; saveSettings(); applyFont(); };
+$('setAuto').onchange = () => { settings.autoUpdate = $('setAuto').checked; saveSettings(); };
+$('setAsk').onchange = () => { settings.askUpdate = $('setAsk').checked; saveSettings(); };
+
+/* ============ ডেটাবেস (IndexedDB) ============ */
+const DB_NAME = 'hview';
+let dbPromise = null;
+function db() {
+  if (!dbPromise) dbPromise = new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 2);
+    req.onupgradeneeded = () => {
+      const d = req.result;
+      if (!d.objectStoreNames.contains('pages')) d.createObjectStore('pages', { keyPath: 'id' });
+      if (!d.objectStoreNames.contains('data')) d.createObjectStore('data', { keyPath: 'id' });
+      if (!d.objectStoreNames.contains('app')) d.createObjectStore('app', { keyPath: 'id' });
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  return dbPromise;
+}
+async function tx(store, mode, fn) {
+  const d = await db();
+  return new Promise((resolve, reject) => {
+    const t2 = d.transaction(store, mode);
+    const out = fn(t2.objectStore(store));
+    t2.oncomplete = () => resolve(out ? out.result : undefined);
+    t2.onerror = () => reject(t2.error);
+  });
+}
+const putPage = p => tx('pages', 'readwrite', s => s.put(p));
+const delPage = id => tx('pages', 'readwrite', s => s.delete(id));
+const getAllPages = () => tx('pages', 'readonly', s => s.getAll());
+const getPage = id => tx('pages', 'readonly', s => s.get(id));
+const getData = id => tx('data', 'readonly', s => s.get(id));
+const putData = rec => tx('data', 'readwrite', s => s.put(rec));
+const delData = id => tx('data', 'readwrite', s => s.delete(id));
+const getAllData = () => tx('data', 'readonly', s => s.getAll());
+
+/* ============ ছোট সহায়ক ============ */
+function toast(msg) {
+  const el = document.createElement('div');
+  el.className = 'toast'; el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 2600);
+}
+function fmtDate(ms) {
+  try { return new Date(ms).toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }); }
+  catch (e) { return new Date(ms).toLocaleString(); }
+}
+let current = null;     // { id, name, fav }
+let currentStore = {};
+
+/* ============ স্ক্রিন বদল ============ */
+function show(screenId) {
+  ['home', 'viewer', 'settings', 'guideScreen'].forEach(id => $(id).classList.toggle('hidden', id !== screenId));
+}
+
+/* ============ হোম তালিকা: পছন্দেরগুলো উপরে ============ */
+async function renderList() {
+  const pages = (await getAllPages()).sort((a, b) =>
+    (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || (b.last || b.added) - (a.last || a.added));
+  const list = $('list');
+  list.innerHTML = '';
+  $('emptyMsg').classList.toggle('hidden', pages.length > 0);
+  for (const p of pages) {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = '<div class="badge">HTML</div><div class="grow"><b></b><span></span></div><button class="star" type="button"></button>';
+    card.querySelector('b').textContent = p.name;
+    card.querySelector('span').textContent = fmtDate(p.last || p.added);
+    const star = card.querySelector('.star');
+    star.textContent = p.fav ? '★' : '☆';
+    star.classList.toggle('on', !!p.fav);
+    star.title = p.fav ? t('favTitleRemove') : t('favTitleAdd');
+    star.onclick = async (e) => { e.stopPropagation(); p.fav = !p.fav; await putPage(p); renderList(); };
+    card.onclick = () => openPage(p.id);
+    list.appendChild(card);
+  }
+}
+
+/* ============ ফাইল খোলা ============ */
+$('btnOpen').onclick = () => $('pickHtml').click();
+$('pickHtml').onchange = async (e) => {
+  const files = Array.from(e.target.files || []);
+  e.target.value = '';
+  if (!files.length) return;
+  const main = files.find(f => /^index\.html?$/i.test(f.name)) || files.find(f => /\.html?$/i.test(f.name));
+  if (!main) { toast(t('couldNotOpen')); return; }
+  try {
+    const html = await main.text();
+    const assets = {};
+    for (const f of files) {
+      if (f === main) continue;
+      assets[f.name] = { type: f.type || '', data: await blobToB64(f) };
+    }
+    const id = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
+    await putPage({ id, name: main.name.replace(/\.html?$/i, ''), html, assets, added: Date.now(), last: Date.now(), fav: false });
+    toast(t('pageAdded'));
+    openPage(id);
+  } catch (err) { toast(t('couldNotOpen')); }
+};
+
+function blobToB64(blob) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(',')[1] || '');
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(blob);
+  });
+}
+
+/* পাতার সাথে আনা CSS, JS ও ছবি: পাতার ভেতরেই বসিয়ে দেওয়া, যাতে বাইরের ফাইল না লাগে */
+function resolveAsset(ref, assets) {
+  if (!ref || /^(https?:|data:|blob:|#|mailto:|tel:|javascript:)/i.test(ref)) return null;
+  let clean = ref.split('#')[0].split('?')[0].replace(/^\.\//, '').replace(/^\/+/, '');
+  try { clean = decodeURIComponent(clean); } catch (e) {}
+  if (assets[clean]) return clean;
+  const keys = Object.keys(assets);
+  return keys.find(k => clean.endsWith('/' + k) || k.endsWith('/' + clean)) || null;
+}
+
+function inlineAssets(html, assets) {
+  if (!assets || !Object.keys(assets).length) return html;
+  const toText = b64 => {
+    try { return new TextDecoder().decode(Uint8Array.from(atob(b64), c => c.charCodeAt(0))); }
+    catch (e) { return ''; }
+  };
+  const toUri = a => 'data:' + (a.type || 'application/octet-stream') + ';base64,' + a.data;
+  html = html.replace(/<link\b[^>]*>/gi, tag => {
+    if (!/rel\s*=\s*["']?stylesheet/i.test(tag)) return tag;
+    const m = tag.match(/href\s*=\s*["']([^"']+)["']/i);
+    const k = m && resolveAsset(m[1], assets);
+    if (!k) return tag;
+    return '<style>' + toText(assets[k].data).replace(/<\/style/gi, '<\\/style') + '<\/style>';
+  });
+  html = html.replace(/<script\b([^>]*?)\bsrc\s*=\s*["']([^"']+)["']([^>]*)>\s*<\/script>/gi, (all, a, src) => {
+    const k = resolveAsset(src, assets);
+    if (!k) return all;
+    return '<script>' + toText(assets[k].data).replace(/<\/script/gi, '<\\/script') + '<\/script>';
+  });
+  html = html.replace(/(\ssrc\s*=\s*)(["'])([^"']+)\2/gi, (all, pre, q, ref) => {
+    const k = resolveAsset(ref, assets);
+    return k ? pre + q + toUri(assets[k]) + q : all;
+  });
+  html = html.replace(/url\(\s*(["']?)([^"')]+)\1\s*\)/gi, (all, q, ref) => {
+    const k = resolveAsset(ref, assets);
+    return k && /^image\//.test(assets[k].type || '') ? 'url("' + toUri(assets[k]) + '")' : all;
+  });
+  return html;
+}
+
+/* ============ পাতা দেখা ============ */
+const SHIM = `<script>(function(){
+  var store = window.__hv_init || {};
+  var ls = {
+    getItem: function(k){ return Object.prototype.hasOwnProperty.call(store,k) ? store[k] : null; },
+    setItem: function(k,v){ store[k] = String(v); parent.postMessage({hv:'set',k:String(k),v:String(v)},'*'); },
+    removeItem: function(k){ delete store[k]; parent.postMessage({hv:'del',k:String(k)},'*'); },
+    clear: function(){ Object.keys(store).forEach(function(k){ delete store[k]; }); parent.postMessage({hv:'clear'},'*'); },
+    key: function(i){ var ks = Object.keys(store); return ks[i] == null ? null : ks[i]; },
+    get length(){ return Object.keys(store).length; }
+  };
+  try { Object.defineProperty(window,'localStorage',{value:ls,configurable:true}); } catch(e) {}
+  try {
+    var ns = 'hv_' + (window.__hv_ns || 'p') + '_';
+    var idb = window.indexedDB;
+    var rawOpen = idb.open.bind(idb), rawDel = idb.deleteDatabase.bind(idb);
+    idb.open = function(n, v){ return rawOpen(ns + n, v); };
+    idb.deleteDatabase = function(n){ return rawDel(ns + n); };
+  } catch(e) {}
+  document.addEventListener('click', function(e){
+    var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+    if (!a) return;
+    var href = a.href || '';
+    if (!(a.hasAttribute('download') || href.indexOf('blob:') === 0 || href.indexOf('data:') === 0)) return;
+    e.preventDefault(); e.stopPropagation();
+    var name = a.getAttribute('download') || 'file';
+    fetch(href).then(function(r){ return r.blob(); }).then(function(b){
+      var fr = new FileReader();
+      fr.onload = function(){ parent.postMessage({hv:'download', name:name, mime:b.type, data:String(fr.result).split(',')[1]}, '*'); };
+      fr.readAsDataURL(b);
+    }).catch(function(){ parent.postMessage({hv:'downloadFail'}, '*'); });
+  }, true);
+  window.print = function(){ parent.postMessage({hv:'print'}, '*'); };
+  window.addEventListener('error', function(e){ parent.postMessage({hv:'jserr', m: (e && e.message) || 'error'}, '*'); });
+  window.addEventListener('unhandledrejection', function(e){ var r = e && e.reason; parent.postMessage({hv:'jserr', m: String((r && r.message) || r)}, '*'); });
+})();<\/script>`;
+
+function buildSrcdoc(html, data, id) {
+  const init = `<script>window.__hv_ns = ${JSON.stringify(id)}; window.__hv_init = ${JSON.stringify(data).replace(/</g, '\\u003c')};<\/script>` + SHIM;
+  if (/<head[^>]*>/i.test(html)) return html.replace(/<head[^>]*>/i, m => m + init);
+  return init + html;
+}
+
+function setFavLabel() {
+  const on = !!(current && current.fav);
+  $('mFav').textContent = on ? t('favRemove') : t('favAdd');
+}
+
+async function openPage(id) {
+  const p = await getPage(id);
+  if (!p) { toast(t('notFound')); return; }
+  const d = await getData(id);
+  current = { id, name: p.name, fav: !!p.fav };
+  currentStore = (d && d.store) ? d.store : {};
+  p.last = Date.now(); await putPage(p);
+  $('vTitle').textContent = p.name;
+  $('vSub').textContent = fmtDate(p.last);
+  setFavLabel();
+  $('frame').srcdoc = buildSrcdoc(inlineAssets(p.html, p.assets), currentStore, id);
+  show('viewer');
+}
+
+function closeViewer() {
+  $('frame').srcdoc = '';
+  current = null;
+  closeMenu();
+  show('home');
+  renderList();
+}
+$('btnBack').onclick = closeViewer;
+
+/* Android-এর back বাটন: আগে পাতা বন্ধ, তারপর অ্যাপ থেকে বের হওয়া */
+window.hvBack = function () {
+  if (!$('viewer').classList.contains('hidden')) { closeViewer(); return true; }
+  if (!$('home').classList.contains('hidden')) return false;
+  show('home'); return true;
+};
+
+/* ফোনের প্রিন্ট: পাতার HTML নিয়ে native print-এ পাঠানো */
+function doPrint() {
+  let html = '';
+  try {
+    const c = $('frame').contentDocument.documentElement.cloneNode(true);
+    c.querySelectorAll('script').forEach(s => s.remove());
+    html = '<!doctype html>' + c.outerHTML;
+  } catch (err) { toast(t('printFail')); return; }
+  if (window.HviewNative && window.HviewNative.printHtml) window.HviewNative.printHtml(html);
+  else toast(t('printFail'));
+}
+
+/* অ্যাপের ভেতরের হ্যাঁ/না প্রশ্ন (browser-এর confirm-এর বদলে) */
+function ask(msg, yesLabel, noLabel) {
+  return new Promise(resolve => {
+    const wrap = document.createElement('div');
+    wrap.className = 'askbox';
+    wrap.innerHTML = '<div class="askcard"><p></p><div class="askbtns"><button class="btn" data-v="0"></button><button class="btn primary2" data-v="1"></button></div></div>';
+    wrap.querySelector('p').textContent = msg;
+    wrap.querySelector('[data-v="0"]').textContent = noLabel || t('askLater');
+    wrap.querySelector('[data-v="1"]').textContent = yesLabel || t('askYes');
+    wrap.addEventListener('click', e => {
+      const v = e.target && e.target.getAttribute ? e.target.getAttribute('data-v') : null;
+      if (v === null) return;
+      wrap.remove(); resolve(v === '1');
+    });
+    document.body.appendChild(wrap);
+  });
+}
+
+window.addEventListener('message', async (e) => {
+  if (!current || e.source !== $('frame').contentWindow) return;
+  const m = e.data || {};
+  if (m.hv === 'download') { await saveDownload(m); return; }
+  if (m.hv === 'downloadFail') { toast(t('downloadFailed')); return; }
+  if (m.hv === 'print') { doPrint(); return; }
+  if (m.hv === 'jserr') { toast('পাতার ত্রুটি: ' + String(m.m || '').slice(0, 180)); return; }
+  if (m.hv === 'set') currentStore[m.k] = m.v;
+  else if (m.hv === 'del') delete currentStore[m.k];
+  else if (m.hv === 'clear') currentStore = {};
+  else return;
+  await putData({ id: current.id, store: currentStore, updated: Date.now() });
+});
+
+/* ============ ফাইল download: Hview-এর ভেতর থেকে সেভ ও Share ============ */
+async function saveDownload(m) {
+  const name = String(m.name || 'file').replace(/[\\/:*?"<>|]/g, '_');
+  const C = window.Capacitor;
+  try {
+    if (C && C.Plugins && C.Plugins.Filesystem) {
+      const res = await C.Plugins.Filesystem.writeFile({
+        path: 'Hview/' + name, data: m.data, directory: 'DOCUMENTS', recursive: true
+      });
+      toast(t('downloadDone'));
+      const share = await ask(t('downloadAsk'), t('shareNow'), t('justSave'));
+      if (share && C.Plugins.Share) await C.Plugins.Share.share({ title: name, files: [res.uri] });
+      return;
+    }
+  } catch (err) { toast(t('downloadFailed')); return; }
+  // ব্রাউজারে চললে সাধারণ download
+  const a = document.createElement('a');
+  a.href = 'data:' + (m.mime || 'application/octet-stream') + ';base64,' + m.data;
+  a.download = name; a.click();
+}
+
+/* ============ মেনু ============ */
+function openMenu() { $('menu').classList.remove('hidden'); $('shade').classList.remove('hidden'); }
+function closeMenu() { $('menu').classList.add('hidden'); $('shade').classList.add('hidden'); }
+$('btnMenu').onclick = () => $('menu').classList.contains('hidden') ? openMenu() : closeMenu();
+$('shade').onclick = closeMenu;
+$('mFav').onclick = async () => {
+  closeMenu();
+  if (!current) return;
+  const p = await getPage(current.id);
+  p.fav = !p.fav;
+  await putPage(p);
+  current.fav = p.fav;
+  setFavLabel();
+  toast(p.fav ? t('favAdded') : t('favRemoved'));
+};
+$('mReload').onclick = () => { closeMenu(); if (current) openPage(current.id); };
+$('mRemove').onclick = async () => {
+  closeMenu();
+  if (!current) return;
+  if (!confirm(t('removeConfirm'))) return;
+  await delPage(current.id); await delData(current.id);
+  toast(t('removed'));
+  closeViewer();
+};
+
+/* ============ সেটিংস, গাইড ও ডেটা ============ */
+$('btnSettings').onclick = () => { $('setAuto').checked = !!settings.autoUpdate; $('setAsk').checked = settings.askUpdate !== false; show('settings'); };
+$('btnSetBack').onclick = () => show('home');
+$('btnGuide').onclick = () => show('guideScreen');
+$('btnGuide2').onclick = () => show('guideScreen');
+$('btnGuideBack').onclick = () => show('settings');
+
+$('btnBackup').onclick = async () => {
+  const backup = { app: 'Hview', version: 2, exported: new Date().toISOString(), pages: await getAllPages(), data: await getAllData() };
+  const text = JSON.stringify(backup);
+  const name = 'hview-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+  try {
+    const C = window.Capacitor;
+    if (C && C.Plugins && C.Plugins.Filesystem) {
+      const res = await C.Plugins.Filesystem.writeFile({ path: name, data: text, directory: 'DOCUMENTS', encoding: 'utf8', recursive: true });
+      if (C.Plugins.Share) await C.Plugins.Share.share({ title: 'Hview', files: [res.uri] });
+      toast(t('backupSaved'));
+      return;
+    }
+  } catch (err) { /* নিচে ব্রাউজার পদ্ধতি */ }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  a.download = name; a.click();
+  toast(t('backupSaved'));
+};
+$('btnRestore').onclick = () => $('pickBackup').click();
+$('pickBackup').onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try {
+    const b = JSON.parse(await f.text());
+    for (const p of (b.pages || [])) await putPage(p);
+    for (const d of (b.data || [])) await putData(d);
+    toast(t('restored'));
+    renderList();
+  } catch (err) { toast(t('invalidBackup')); }
+};
+
+/* ============ ওয়েব আপডেট: GitHub থেকে (APK ছাড়া) ============ */
+const UPDATE_BASE = 'https://raw.githubusercontent.com/noushadjnu11/Hview/main/update/';
+const SRC_MARK = 'hv-src';
+
+function idbGetApp() { return tx('app', 'readonly', s => s.get('current')); }
+
+/* সেভ করা আপডেট একটি পূর্ণ-পর্দার iframe-এ চালায় (document.write নয়, যাতে পুরনো স্ক্রিপ্টের সাথে সংঘর্ষ না হয়).
+   ৮ সেকেন্ডের মধ্যে ঠিকমতো শুরু না হলে আপডেট বাদ দিয়ে built-in সংস্করণে ফেরে। */
+async function applyStoredUpdate() {
+  if (window.parent !== window) return false;          // iframe-এর ভেতর থেকে নিজেকে আবার লোড করবে না
+  let rec = null;
+  try { rec = await idbGetApp(); } catch (e) { return false; }
+  if (!rec || !rec.html) return false;
+  return new Promise(resolve => {
+    const fr = document.createElement('iframe');
+    fr.id = 'upd';
+    fr.setAttribute('sandbox', 'allow-scripts allow-forms allow-downloads allow-same-origin allow-modals allow-popups');
+    fr.setAttribute('allow', 'camera; microphone');
+    fr.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:50;background:#eef3fb';
+    const timer = setTimeout(fail, 8000);
+    function onMsg(e) {
+      if (e.source === fr.contentWindow && e.data && e.data.hv === 'ready') {
+        clearTimeout(timer); window.removeEventListener('message', onMsg); resolve(true);
+      }
+    }
+    function fail() {
+      window.removeEventListener('message', onMsg);
+      fr.remove();
+      tx('app', 'readwrite', s => s.delete('current')).catch(() => {});
+      toast(t('updateRolledBack'));
+      resolve(false);
+    }
+    window.addEventListener('message', onMsg);
+    fr.srcdoc = rec.html;
+    document.body.appendChild(fr);
+  });
+}
+
+async function checkUpdate(silent) {
+  if (!navigator.onLine) { if (!silent) toast(t('noInternet')); return; }
+  try {
+    const mres = await fetch(UPDATE_BASE + 'manifest.json', { cache: 'no-store' });
+    if (!mres.ok) throw new Error('manifest');
+    const m = await mres.json();
+    const cur = await idbGetApp();
+    if (cur && cur.sha === m.sha256) { if (!silent) toast(t('upToDate')); return; }
+    if (settings.askUpdate !== false && !(await ask(t('updateFound')))) return;
+    const hres = await fetch(UPDATE_BASE + 'index.html', { cache: 'no-store' });
+    if (!hres.ok) throw new Error('file');
+    const html = await hres.text();
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(html));
+    const hex = Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    if (hex !== m.sha256) throw new Error('hash');
+    const marked = html.replace(/<head[^>]*>/i, h => h + '<meta name="' + SRC_MARK + '" content="update">');
+    await tx('app', 'readwrite', s => s.put({ id: 'current', html: marked, sha: m.sha256, at: Date.now() }));
+    if (silent) toast(t('updateReady'));
+    else { toast(t('updateDone')); setTimeout(() => location.reload(), 800); }
+  } catch (err) {
+    if (!silent) toast(t('updateFailed'));
+  }
+}
+$('btnCheckUpdate').onclick = () => checkUpdate(false);
+$('btnFactory').onclick = async () => {
+  if (!confirm(t('factoryConfirm'))) return;
+  await tx('app', 'readwrite', s => s.delete('current'));
+  location.reload();
+};
+
+/* ============ শুরু ============ */
+loadSettings();
+applyLang();
+show('home');
+applyStoredUpdate().then(applied => {
+  if (applied) return;
+  renderList();
+  if (settings.autoUpdate) checkUpdate(true);
+}).catch(() => { renderList(); });
+// আপডেট iframe-এর ভেতরে চললে বাইরের শেলকে জানানো যে শুরু হয়েছে
+if (window.parent !== window) { try { window.parent.postMessage({ hv: 'ready' }, '*'); } catch (e) {} }
+</script>
+</body>
+</html>
